@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <exception>
+#include <memory>
 #include <set>
 #include <type_traits>
 #include <unordered_set>
@@ -4015,20 +4016,21 @@ bool sd_encode_sensenova_u1_image(sd_ctx_t* sd_ctx, const sd_image_t* image,
             return false;
         }
         const size_t embedding_dim = static_cast<size_t>(hidden.shape()[0]);
-        const size_t token_count = static_cast<size_t>(hidden.shape()[1]);
-        const size_t count = token_count * embedding_dim;
-        auto* output = static_cast<float*>(std::malloc(count * sizeof(float)));
+        const size_t token_count   = static_cast<size_t>(hidden.shape()[1]);
+        const size_t count         = token_count * embedding_dim;
+        std::unique_ptr<float, decltype(&std::free)> output(
+            static_cast<float*>(std::malloc(count * sizeof(float))), std::free);
         if (!output) {
             return false;
         }
         for (size_t token = 0; token < token_count; ++token) {
             for (size_t dim = 0; dim < embedding_dim; ++dim) {
-                output[token * embedding_dim + dim] =
+                output.get()[token * embedding_dim + dim] =
                     hidden.index(static_cast<int64_t>(dim), static_cast<int64_t>(token), 0);
             }
         }
-        *embeddings_out = output;
-        *token_count_out = token_count;
+        *embeddings_out    = output.release();
+        *token_count_out   = token_count;
         *embedding_dim_out = embedding_dim;
         return true;
     } catch (const std::exception& error) {
