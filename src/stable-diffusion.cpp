@@ -3942,16 +3942,18 @@ bool sd_set_kv_prefix_slot(sd_ctx_t* sd_ctx, int slot, const sd_kv_prefix_t* pre
         prefix->token_count > static_cast<size_t>(INT64_MAX)) {
         return false;
     }
-    auto& sd = *sd_ctx->sd;
+    auto& sd       = *sd_ctx->sd;
+    auto& external = sd.external_kv_conditions[slot];
     SDCondition condition;
     if (prefix->token_count) {
         condition.c_input_ids = sd::Tensor<int32_t>({static_cast<int64_t>(prefix->token_count)},
                                                     std::vector<int32_t>(prefix->token_ids, prefix->token_ids + prefix->token_count));
     }
+    external.active = false;
     if (!sd.diffusion_model->set_kv_prefix_slot(sd.n_threads, slot, *prefix)) {
+        external.value = {};
         return false;
     }
-    auto& external = sd.external_kv_conditions[slot];
     external.value  = std::move(condition);
     external.active = true;
     return true;
