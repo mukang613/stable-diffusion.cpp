@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <memory>
@@ -4017,7 +4018,11 @@ bool sd_encode_sensenova_u1_image(sd_ctx_t* sd_ctx, const sd_image_t* image,
         }
         const size_t embedding_dim = static_cast<size_t>(hidden.shape()[0]);
         const size_t token_count   = static_cast<size_t>(hidden.shape()[1]);
-        const size_t count         = token_count * embedding_dim;
+        if (token_count > SIZE_MAX / embedding_dim ||
+            token_count * embedding_dim > SIZE_MAX / sizeof(float)) {
+            return false;
+        }
+        const size_t count = token_count * embedding_dim;
         std::unique_ptr<float, decltype(&std::free)> output(
             static_cast<float*>(std::malloc(count * sizeof(float))), std::free);
         if (!output) {
